@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Drug Economy Calculator — Server Config</title>
+<style>
+  :root{
+    --bg:#0d0f12;
+    --panel:#15181d;
+    --panel2:#1b1f26;
+    --line:#262b33;
+    --ink:#e8e6df;
+    --ink-dim:#8b909a;
+    --cash:#8fd694;
+    --amber:#e6b45a;
+    --red:#e26d5a;
+    --radius:10px;
+    font-size:15px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:"Segoe UI",system-ui,-apple-system,sans-serif;
+    padding:28px 20px 80px;
+    max-width:1180px;
+    margin:0 auto;
+  }
+  h1{
+    font-size:1.5rem;
+    letter-spacing:.02em;
+    font-weight:700;
+  }
+  h1 span{color:var(--amber)}
+  .sub{color:var(--ink-dim);margin:6px 0 26px;font-size:.9rem;max-width:70ch}
+  h2{
+    font-size:.8rem;
+    text-transform:uppercase;
+    letter-spacing:.14em;
+    color:var(--ink-dim);
+    margin:34px 0 12px;
+    display:flex;align-items:center;gap:10px;
+  }
+  h2::after{content:"";flex:1;height:1px;background:var(--line)}
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    overflow:hidden;
+  }
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  th{
+    text-align:left;font-size:.72rem;text-transform:uppercase;letter-spacing:.1em;
+    color:var(--ink-dim);padding:12px 12px;border-bottom:1px solid var(--line);
+    background:var(--panel2);white-space:nowrap;
+  }
+  td{padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+  tr:last-child td{border-bottom:none}
+  tr:hover td{background:#181c22}
+  td.name{font-weight:600;white-space:nowrap}
+  td.num,th.num{text-align:right}
+  input[type=number]{
+    width:90px;background:#0f1216;border:1px solid var(--line);
+    color:var(--ink);border-radius:6px;padding:6px 8px;
+    font:inherit;font-variant-numeric:tabular-nums;text-align:right;
+  }
+  input[type=number]:focus{outline:2px solid var(--amber);outline-offset:-1px;border-color:var(--amber)}
+  input.qty{width:74px;border-color:#3a4150}
+  .cash{color:var(--cash);font-weight:600}
+  .amber{color:var(--amber);font-weight:600}
+  .dim{color:var(--ink-dim)}
+  .pill{
+    display:inline-block;font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;
+    border:1px solid var(--line);border-radius:99px;padding:2px 9px;color:var(--ink-dim);
+  }
+  /* summary strip */
+  .totals{
+    position:sticky;top:0;z-index:5;
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
+    gap:1px;background:var(--line);
+    border:1px solid var(--line);border-radius:var(--radius);
+    overflow:hidden;margin-bottom:8px;
+    box-shadow:0 6px 24px rgba(0,0,0,.45);
+  }
+  .totals>div{background:var(--panel2);padding:14px 16px}
+  .totals .label{font-size:.68rem;text-transform:uppercase;letter-spacing:.12em;color:var(--ink-dim);margin-bottom:4px}
+  .totals .val{font-size:1.25rem;font-weight:700;font-variant-numeric:tabular-nums}
+  .controls{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:14px 2px 6px;font-size:.85rem;color:var(--ink-dim)}
+  .controls label{display:flex;align-items:center;gap:7px;cursor:pointer;user-select:none}
+  .controls input[type=checkbox]{accent-color:var(--amber);width:15px;height:15px}
+  button.reset{
+    margin-left:auto;background:none;border:1px solid var(--line);color:var(--ink-dim);
+    border-radius:6px;padding:6px 12px;font:inherit;font-size:.8rem;cursor:pointer;
+  }
+  button.reset:hover{border-color:var(--red);color:var(--red)}
+  .note{font-size:.78rem;color:var(--ink-dim);margin-top:10px;line-height:1.5}
+  .time{white-space:nowrap}
+  details{margin-top:26px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel)}
+  summary{padding:12px 16px;cursor:pointer;font-size:.85rem;color:var(--ink-dim);user-select:none}
+  summary:hover{color:var(--ink)}
+  details .inner{padding:0 16px 16px}
+  @media (max-width:760px){
+    body{padding:16px 8px 60px}
+    input[type=number]{width:70px}
+    th,td{padding:7px 8px;font-size:.85rem}
+    .wrap-x{overflow-x:auto}
+  }
+  .wrap-x{overflow-x:auto}
+</style>
+</head>
+<body>
+
+<h1>Drug Economy <span>Calculator</span></h1>
+<p class="sub">All prices and timers pulled from your zone configs. Every field is editable — change a price or a timer and everything recalculates. Enter how many of each item you want to make in the <b>Qty</b> column.</p>
+
+<div class="totals" id="totals">
+  <div><div class="label">Retail revenue</div><div class="val cash" id="tRetail">$0</div></div>
+  <div><div class="label">Wholesale revenue</div><div class="val cash" id="tWholesale">$0</div></div>
+  <div><div class="label">Production time</div><div class="val amber" id="tProd">0s</div></div>
+  <div><div class="label">Retail sell time</div><div class="val amber" id="tSell">0s</div></div>
+  <div><div class="label">Made per hour</div><div class="val amber" id="tUnitsHr">0 units</div></div>
+  <div><div class="label">Production $/hour</div><div class="val cash" id="tProdHr">$0</div></div>
+  <div><div class="label">Overall $/hour</div><div class="val" id="tPerHour">$0</div></div>
+</div>
+
+<div class="controls">
+  <label><input type="checkbox" id="haggle"> Apply +35% price tolerance (max haggle) to retail</label>
+  <label>Seconds per retail sale <input type="number" id="secPerSale" value="20" min="1" style="width:70px"></label>
+  <button class="reset" onclick="location.reload()">Reset all values</button>
+</div>
+
+<h2>Products</h2>
+<div class="panel wrap-x">
+<table id="drugTable">
+  <thead>
+    <tr>
+      <th>Item</th>
+      <th class="num">Retail $</th>
+      <th class="num">Wholesale $</th>
+      <th class="num">Make time /unit (s)</th>
+      <th class="num">Units/hr</th>
+      <th class="num">Qty</th>
+      <th class="num">Prod. time</th>
+      <th class="num">Retail total</th>
+      <th class="num">Wholesale total</th>
+    </tr>
+  </thead>
+  <tbody></tbody>
+</table>
+</div>
+<p class="note">
+  <b>Retail $</b> = street price per unit from your Retail Selling Zone. <b>Wholesale $</b> = midpoint of the wholesale min–max price (0 where the item has no wholesale entry).
+  <b>Make time /unit</b> is prefilled from your zone timers where the chain is known, e.g. coke bag = harvest coca (7.5s) + process leafs (10s) + process paste (42.5s) + package (30s) ≈ 90s — adjust it to match your real recipe ratios (leaves per bag, bags per cook, etc.).
+</p>
+
+<h2>Zone timers (reference)</h2>
+<div class="panel wrap-x">
+<table>
+  <thead><tr><th>Action</th><th class="num">Duration</th><th>Zone</th></tr></thead>
+  <tbody>
+    <tr><td class="name">Take ammonia / canister</td><td class="num">1s</td><td><span class="pill">Harvesting</span></td></tr>
+    <tr><td class="name">Harvest coca / mushroom / poppy / generic</td><td class="num">7.5s</td><td><span class="pill">Harvesting</span></td></tr>
+    <tr><td class="name">Cook meth</td><td class="num">60s</td><td><span class="pill">Meth Lab</span></td></tr>
+    <tr><td class="name">Break meth</td><td class="num">42.5s</td><td><span class="pill">Meth Lab</span></td></tr>
+    <tr><td class="name">Package meth</td><td class="num">20s</td><td><span class="pill">Meth Lab</span></td></tr>
+    <tr><td class="name">Process leafs</td><td class="num">10s</td><td><span class="pill">Coke Lab</span></td></tr>
+    <tr><td class="name">Process paste</td><td class="num">42.5s</td><td><span class="pill">Coke Lab</span></td></tr>
+    <tr><td class="name">Package coke</td><td class="num">30s</td><td><span class="pill">No lab</span></td></tr>
+  </tbody>
+</table>
+</div>
+
+<details>
+  <summary>Wholesale price ranges from your config</summary>
+  <div class="inner wrap-x">
+  <table>
+    <thead><tr><th>Item</th><th class="num">Price min</th><th class="num">Price max</th><th class="num">Amount min</th><th class="num">Amount max</th></tr></thead>
+    <tbody>
+      <tr><td class="name">coke_doll</td><td class="num">1125</td><td class="num">1250</td><td class="num">5</td><td class="num">40</td></tr>
+      <tr><td class="name">crack_bag</td><td class="num">65</td><td class="num">75</td><td class="num">20</td><td class="num">100</td></tr>
+      <tr><td class="name">crack_syringe</td><td class="num">25</td><td class="num">30</td><td class="num">20</td><td class="num">100</td></tr>
+      <tr><td class="name">crack_pipe</td><td class="num">25</td><td class="num">30</td><td class="num">20</td><td class="num">100</td></tr>
+      <tr><td class="name">weed_bag</td><td class="num">50</td><td class="num">65</td><td class="num">20</td><td class="num">100</td></tr>
+      <tr><td class="name">heroin_bag</td><td class="num">125</td><td class="num">150</td><td class="num">20</td><td class="num">100</td></tr>
+      <tr><td class="name">heroin_syringe</td><td class="num">50</td><td class="num">65</td><td class="num">20</td><td class="num">100</td></tr>
+      <tr><td class="name">lsd</td><td class="num">10</td><td class="num">15</td><td class="num">50</td><td class="num">300</td></tr>
+    </tbody>
+  </table>
+  </div>
+</details>
+
+<script>
+// retail price, wholesale midpoint, default make-time per unit in seconds (editable)
+const DATA = [
+  // Meth chain: cook 60 + break 42.5 + package 20 = 122.5s (+2s take ammonia+canister)
+  { id:"meth_bag",       retail:325,  ws:0,      time:124.5 },
+  { id:"meth_syringe",   retail:160,  ws:0,      time:124.5 },
+  // Coke chain: harvest 7.5 + leafs 10 + paste 42.5 + package 30 = 90s
+  { id:"coke_bag",       retail:375,  ws:0,      time:90 },
+  { id:"coke_brick",     retail:4250, ws:0,      time:90 },
+  { id:"coke_doll",      retail:4750, ws:1187.5, time:90 },
+  { id:"crack_bag",      retail:275,  ws:70,     time:90 },
+  { id:"crack_syringe",  retail:110,  ws:27.5,   time:90 },
+  { id:"crack_pipe",     retail:110,  ws:27.5,   time:90 },
+  // Weed: no timers shown, defaults assume 7.5s harvest
+  { id:"weed_bag",       retail:225,  ws:57.5,   time:7.5 },
+  { id:"weed_joint",     retail:60,   ws:0,      time:7.5 },
+  // Heroin chain: harvest poppy 7.5s (+ unknown processing, edit to fit)
+  { id:"heroin_bag",     retail:450,  ws:137.5,  time:7.5 },
+  { id:"heroin_syringe", retail:225,  ws:57.5,   time:7.5 },
+  // LSD: generic_leaf + ergot_fungus harvest 7.5s
+  { id:"lsd",            retail:50,   ws:12.5,   time:7.5 },
+  { id:"ecstasy_pill",   retail:60,   ws:0,      time:7.5 },
+  { id:"mushroom_bag",   retail:100,  ws:0,      time:7.5 },
+  { id:"ketamine",       retail:450,  ws:0,      time:7.5 },
+  { id:"fentanyl_bag",   retail:850,  ws:0,      time:7.5 },
+  { id:"ls_og_kush",     retail:1,    ws:0,      time:7.5 },
+  { id:"ls_banana",      retail:1,    ws:0,      time:7.5 },
+  { id:"ls_blue_dream",  retail:1,    ws:0,      time:7.5 },
+  { id:"ls_purple_haze", retail:2,    ws:0,      time:7.5 },
+  { id:"ls_orange",      retail:1,    ws:0,      time:7.5 },
+];
+
+const tbody = document.querySelector("#drugTable tbody");
+const fmt = n => "$" + n.toLocaleString("en-GB",{maximumFractionDigits:0});
+function fmtTime(sec){
+  sec = Math.round(sec);
+  if(sec < 60) return sec + "s";
+  const h = Math.floor(sec/3600), m = Math.floor((sec%3600)/60), s = sec%60;
+  let out = "";
+  if(h) out += h + "h ";
+  if(m) out += m + "m ";
+  if(s && !h) out += s + "s";
+  return out.trim() || "0s";
+}
+
+DATA.forEach((d,i)=>{
+  const tr = document.createElement("tr");
+  tr.innerHTML = `
+    <td class="name">${d.id}</td>
+    <td class="num"><input type="number" min="0" step="1" value="${d.retail}" data-i="${i}" data-f="retail"></td>
+    <td class="num"><input type="number" min="0" step="0.5" value="${d.ws}" data-i="${i}" data-f="ws"></td>
+    <td class="num"><input type="number" min="0" step="0.5" value="${d.time}" data-i="${i}" data-f="time"></td>
+    <td class="num amber" id="uh${i}">—</td>
+    <td class="num"><input class="qty" type="number" min="0" step="1" value="0" data-i="${i}" data-f="qty"></td>
+    <td class="num time dim" id="pt${i}">—</td>
+    <td class="num cash" id="rt${i}">—</td>
+    <td class="num" id="wt${i}">—</td>`;
+  tbody.appendChild(tr);
+  d.qty = 0;
+});
+
+function recalc(){
+  const haggle = document.getElementById("haggle").checked ? 1.35 : 1;
+  const secPerSale = parseFloat(document.getElementById("secPerSale").value) || 0;
+  let retailSum=0, wsSum=0, prodSum=0, unitSum=0;
+  DATA.forEach((d,i)=>{
+    const q = d.qty||0;
+    const prod = q * (d.time||0);
+    const rt = q * (d.retail||0) * haggle;
+    const wt = q * (d.ws||0);
+    const uh = d.time > 0 ? 3600 / d.time : 0;
+    document.getElementById("uh"+i).textContent = uh ? Math.floor(uh).toLocaleString() : "—";
+    document.getElementById("pt"+i).textContent = q ? fmtTime(prod) : "—";
+    document.getElementById("rt"+i).textContent = q ? fmt(rt) : "—";
+    document.getElementById("wt"+i).textContent = q && d.ws ? fmt(wt) : (q ? "no wholesale" : "—");
+    retailSum += rt; wsSum += wt; prodSum += prod; unitSum += q;
+  });
+  const sellTime = unitSum * secPerSale;
+  // per-hour production rates based on what's currently queued
+  const prodHrs = prodSum / 3600;
+  document.getElementById("tUnitsHr").textContent =
+    prodHrs > 0 ? Math.floor(unitSum / prodHrs).toLocaleString() + " units" : "0 units";
+  document.getElementById("tProdHr").textContent =
+    prodHrs > 0 ? fmt(retailSum / prodHrs) + "/hr" : "$0";
+  document.getElementById("tRetail").textContent = fmt(retailSum);
+  document.getElementById("tWholesale").textContent = fmt(wsSum);
+  document.getElementById("tProd").textContent = fmtTime(prodSum);
+  document.getElementById("tSell").textContent = fmtTime(sellTime);
+  const totalHrs = (prodSum + sellTime) / 3600;
+  document.getElementById("tPerHour").textContent = totalHrs > 0 ? fmt(retailSum/totalHrs) + "/hr" : "$0";
+}
+
+document.addEventListener("input", e=>{
+  const el = e.target;
+  if(el.dataset && el.dataset.f !== undefined){
+    DATA[el.dataset.i][el.dataset.f] = parseFloat(el.value) || 0;
+  }
+  recalc();
+});
+recalc();
+</script>
+</body>
+</html>
